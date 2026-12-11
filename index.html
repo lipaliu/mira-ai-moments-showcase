@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>03 Mira 功能增补 · AI 一整天随手拍 & Live 九宫格架构流程图</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #F8F6FA;
+      --card: #FFFFFF;
+      --foreground: #26222D;
+      --muted-foreground: #6E6678;
+      --border: #DED7DF;
+      --primary: #503584;
+      --primary-foreground: #FFFFFF;
+      --success: #1D7A4C;
+      --warning: #B76515;
+    }
+    .flow-arrow {
+      position: relative;
+    }
+    .node-btn {
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .node-btn:hover {
+      transform: translateY(-1px);
+    }
+    .node-active {
+      outline: 2px solid var(--primary);
+      outline-offset: 1px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6">
+  <div class="max-w-7xl mx-auto space-y-5">
+    <!-- Top Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="space-y-1.5 min-w-0">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="px-2.5 py-0.5 rounded-full font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">03 Mira 功能增补</span>
+          <span class="px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)]">逆向样本：@普渡众神花 EP77</span>
+          <span class="px-2.5 py-0.5 rounded-full border border-[var(--border)] text-[var(--success)] font-medium">可行性评级：高（现有基建复用度 ~80%）</span>
+        </div>
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight">AI「一整天随手拍 & Live 实况九宫格」技术逆向与 Mira 落地架构流程图</h1>
+        <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+          核心公式：<span class="font-medium text-[var(--foreground)]">一日时间轴单品排期</span> → <span class="font-medium text-[var(--foreground)]">锁脸跑松弛底图（12选1）</span> → <span class="font-medium text-[var(--foreground)]">Seedream 5.5 零漂移换装（图片模型静态闭环）</span> → <span class="font-medium" style="color: var(--primary)">最后自选是否生成 Live（勾选则追加积分 · 走 Seedance 2.5 视频模型）</span>
+        </p>
+      </div>
+
+      <!-- View Switcher Tabs -->
+      <div class="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--background)] border border-[var(--border)] overflow-x-auto whitespace-nowrap shrink-0">
+        <button onclick="switchTab('mira')" id="tab-mira" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-[var(--primary)] text-[var(--primary-foreground)]">
+          ① Mira 功能增补架构图
+        </button>
+        <button onclick="switchTab('reverse')" id="tab-reverse" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+          ② 原视频逆向工程流程图
+        </button>
+        <button onclick="switchTab('grid')" id="tab-grid" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+          ③ 08:00–23:00 九宫格单品矩阵
+        </button>
+      </div>
+    </header>
+
+    <!-- Legend Bar -->
+    <div id="legend-bar" class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs">
+      <div class="flex flex-wrap items-center gap-4">
+        <span class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--success)"></span>
+          <span><strong>Mira 已有能力</strong>（直接复用现有源码/模型）</span>
+        </span>
+        <span class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--warning)"></span>
+          <span><strong>03 本次需增补模块</strong>（含末尾 Live 开关与分流）</span>
+        </span>
+        <span class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--primary)"></span>
+          <span><strong>人工审阅门控 (Gate)</strong>（防废片烧积分）</span>
+        </span>
+      </div>
+      <span class="text-[var(--muted-foreground)]">点击任意架构节点，在右侧查看接口参数、防坑规则与 Mira 源码映射</span>
+    </div>
+
+    <!-- Main Content Grid: Flowchart Canvas + Node Inspector -->
+    <div id="view-mira" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Left 8 cols: Layered Architecture Flowchart -->
+      <div class="lg:col-span-8 space-y-3">
+        <!-- Layer 1: Input Assets -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Layer 01 · 输入资产与身份锁定层 (Assets & Identity Lock)</span>
+            <span class="text-[var(--muted-foreground)]">portrait_service.py / product_asset_policy.py</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <button onclick="selectNode('asset_person')" data-node="asset_person" class="node-btn node-active text-left p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-semibold">人物资产 & 正侧背三视图</span>
+                <span class="px-1.5 py-0.5 rounded text-xs font-medium" style="color: var(--success); border: 1px solid var(--border)">已有+微扩</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">上传自拍或选用人物库 → 自动生成/绑定 2K 白底正侧背全身三视图，固定长相特征。</p>
+            </button>
+
+            <button onclick="selectNode('asset_wardrobe')" data-node="asset_wardrobe" class="node-btn text-left p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-semibold">单品衣橱库 (1~15件)</span>
+                <span class="px-1.5 py-0.5 rounded text-xs font-medium" style="color: var(--success); border: 1px solid var(--border)">Mira 已有</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">上传服装、主推包袋、墨镜耳饰白底图，打标品类（运动 / 社交午茶 / 晚宴 / 居家）。</p>
+            </button>
+
+            <button onclick="selectNode('asset_theme')" data-node="asset_theme" class="node-btn text-left p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-semibold">展示面主题 & 风格板</span>
+                <span class="px-1.5 py-0.5 rounded text-xs font-medium" style="color: var(--warning); border: 1px solid var(--border)">增补预设</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">设定一日人设（如「高能量女生的一天」）+ 生活光感 Moodboard（韩女街拍/松弛胶片）。</p>
+            </button>
+          </div>
+        </section>
+
+        <!-- Down Connector SVG -->
+        <div class="flex justify-center py-0.5">
+          <svg width="24" height="22" viewBox="0 0 24 22" fill="none" class="text-[var(--muted-foreground)]">
+            <path d="M12 1V19M12 19L6 13M12 19L18 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <!-- Layer 2: Agent Planning & Guardrails -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Layer 02 · 一日时间轴编排与防崩坏护栏层 (Doubao Seed 2.1 Agent)</span>
+            <span class="px-2 py-0.5 rounded text-xs font-medium" style="color: var(--warning)">增补模块 #1</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button onclick="selectNode('agent_schedule')" data-node="agent_schedule" class="node-btn text-left p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-semibold">DailyCandidPlanner · 九宫格时刻排期</span>
+                <span class="px-1.5 py-0.5 rounded text-xs font-medium" style="color: var(--warning); border: 1px solid var(--border)">需增补</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">按 08:00–23:00 编排 9 个真实生活切片；自动把主推单品（如手袋）跨早咖啡与下午茶自然复现 2 次。</p>
+            </button>
+
+            <button onclick="selectNode('agent_pose_guard')" data-node="agent_pose_guard" class="node-btn text-left p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-semibold">PoseStabilityGuard · 剧烈运动自动降级</span>
+                <span class="px-1.5 py-0.5 rounded text-xs font-medium" style="color: var(--warning); border: 1px solid var(--border)">需增补</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">检测到网球挥拍、普拉提拉伸等高穿帮动作时，自动改写为「打完球坐地休息」或「对镜自拍打卡」。</p>
+            </button>
+          </div>
+        </section>
+
+        <!-- Down Connector SVG -->
+        <div class="flex justify-center py-0.5">
+          <svg width="24" height="22" viewBox="0 0 24 22" fill="none" class="text-[var(--muted-foreground)]">
+            <path d="M12 1V19M12 19L6 13M12 19L18 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <!-- Layer 3: Canvas Two-Phase + Optional Video Live Pipeline -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Layer 03 · 画布「先图后视 · 按需转 Live (`candid-9grid`)」生产状态机 (图片模型 vs 视频模型分段计费)</span>
+            <span class="px-2 py-0.5 rounded text-xs font-medium" style="color: var(--warning)">增补模块 #2 & #3</span>
+          </div>
+
+          <!-- Phase 1: Image Model Pipeline (Mandatory Base Credits) -->
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="font-semibold flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)] font-mono">第一段 · 图片模型链路</span>
+                <span>ai_image_service.py（基础图片积分 · 产出 9 张高清静态成片）</span>
+              </span>
+              <span class="font-mono text-[var(--success)]">Quote: type="image"</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 items-stretch">
+              <!-- Stage A -->
+              <button onclick="selectNode('stage_a_base')" data-node="stage_a_base" class="node-btn text-left p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-1.5 flex flex-col justify-between">
+                <div class="space-y-1">
+                  <span class="text-xs font-mono text-[var(--muted-foreground)]">STAGE A · 图片模型</span>
+                  <div class="text-xs font-semibold">3:4 生活感底图抽卡</div>
+                  <p class="text-xs text-[var(--muted-foreground)]">不急着穿对衣服！先锁人物 ID + 街拍光感，每镜跑 4–12 张接触表。</p>
+                </div>
+                <div class="pt-1.5 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+                  路线1: Seedream/RunningHub · 路线2: Soul 2.0
+                </div>
+              </button>
+
+              <!-- Gate 1 -->
+              <button onclick="selectNode('gate_pick_base')" data-node="gate_pick_base" class="node-btn text-left p-3 rounded-xl border border-dashed border-[var(--primary)] bg-[var(--card)] space-y-1.5 flex flex-col justify-between">
+                <div class="space-y-1">
+                  <span class="text-xs font-semibold" style="color: var(--primary)">GATE 1 · 挑底图</span>
+                  <div class="text-xs font-semibold">接触表 N 选 1</div>
+                  <p class="text-xs text-[var(--muted-foreground)]">扩展 `production-select`，每镜挑 1 张构图最稳、神态最松弛的底图。</p>
+                </div>
+                <div class="text-xs font-medium" style="color: var(--primary)">未挑中不进换装 →</div>
+              </button>
+
+              <!-- Stage B -->
+              <button onclick="selectNode('stage_b_swap')" data-node="stage_b_swap" class="node-btn text-left p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-1.5 flex flex-col justify-between">
+                <div class="space-y-1">
+                  <span class="text-xs font-mono" style="color: var(--success)">STAGE B · 图片模型闭环</span>
+                  <div class="text-xs font-semibold">Seedream 5.5 精准换装</div>
+                  <p class="text-xs text-[var(--muted-foreground)]">底图 + 1~3 件单品局部替换；产出 9 张 3:4 静态成片（至此已可直接静态交付）。</p>
+                </div>
+                <div class="pt-1.5 border-t border-[var(--border)] text-xs" style="color: var(--success)">
+                  滑轨核对包袋折褶 · 静态九宫格已就绪 ✓
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Gate 2: Final User Choice - Generate Live or Not (Interactive Simulator + Inspectable Node) -->
+          <div class="p-3.5 rounded-xl border-2 border-dashed border-[var(--primary)] bg-[var(--background)] space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <button onclick="selectNode('gate_live_choice')" data-node="gate_live_choice" class="node-btn text-left flex items-center gap-2 group">
+                <span class="px-2 py-0.5 rounded text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)]">GATE 2 · 末尾决策开关</span>
+                <span class="text-xs sm:text-sm font-bold underline decoration-dotted underline-offset-4">最后选择：是否生成 Live 实况图？（点击查看计费与分流契约）</span>
+              </button>
+              <span id="sim-route-pill" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] font-semibold" style="color: var(--primary)">
+                当前路由：图片模型 + 视频模型（9张全转 Live）
+              </span>
+            </div>
+
+            <!-- Interactive Mode Toggle Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+              <button type="button" onclick="setLiveSimMode('static')" id="sim-btn-static" class="text-left p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] transition-all space-y-0.5">
+                <div class="flex items-center justify-between font-semibold">
+                  <span>① 不生成 Live（仅静态图）</span>
+                  <span class="font-mono" style="color: var(--success)">省积分</span>
+                </div>
+                <p class="text-[var(--muted-foreground)]">跳过视频模型，0 额外积分，直出 9 张高清 JPG</p>
+              </button>
+
+              <button type="button" onclick="setLiveSimMode('hybrid')" id="sim-btn-hybrid" class="text-left p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] transition-all space-y-0.5">
+                <div class="flex items-center justify-between font-semibold">
+                  <span>② 部分生成 Live（精选 4 张）</span>
+                  <span class="font-mono" style="color: var(--warning)">+中等积分</span>
+                </div>
+                <p class="text-[var(--muted-foreground)]">仅勾选核心单品格走视频模型，动静混排性价比最高</p>
+              </button>
+
+              <button type="button" onclick="setLiveSimMode('full')" id="sim-btn-full" class="text-left p-2.5 rounded-xl border border-[var(--border)] bg-[var(--card)] transition-all space-y-0.5">
+                <div class="flex items-center justify-between font-semibold">
+                  <span>③ 全量生成 Live（9 张全开）</span>
+                  <span class="font-mono" style="color: var(--primary)">+更多积分</span>
+                </div>
+                <p class="text-[var(--muted-foreground)]">全部 9 张走 Seedance 2.5 视频模型，满血实况九宫格</p>
+              </button>
+            </div>
+
+            <!-- Live Quote & Model Routing Status Strip -->
+            <div id="sim-quote-box" class="px-3 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+              <div id="sim-quote-desc" class="text-[var(--foreground)]"></div>
+              <label class="flex items-center gap-1.5 shrink-0 cursor-pointer select-none text-[var(--muted-foreground)]">
+                <input type="checkbox" id="sim-audio-chk" onchange="updateLiveSimulatorUI()" class="rounded accent-[var(--primary)]" />
+                <span>叠加 Seed Audio 1.5 环境音（额外音频积分）</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Phase 2: Video Model Pipeline (Activated ONLY when Generate Live = YES) -->
+          <div id="video-branch-panel" class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2.5 transition-opacity duration-200">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="font-semibold flex items-center gap-1.5">
+                <span id="video-branch-badge" class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-mono">第二段 · 视频模型链路（已激活）</span>
+                <span>ai_video_service.py（仅在勾选生成 Live 图时触发 · 消耗更多积分并需二次确认扣费）</span>
+              </span>
+              <span class="font-mono" style="color: var(--warning)">Quote: type="video" · --confirm-spend</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-stretch">
+              <!-- MicroMotion Compiler -->
+              <button onclick="selectNode('guard_micromotion')" data-node="guard_micromotion" class="node-btn text-left p-3 rounded-xl border border-dashed border-[var(--primary)] bg-[var(--card)] space-y-1.5 flex flex-col justify-between">
+                <div class="space-y-1">
+                  <span class="text-xs font-semibold" style="color: var(--warning)">增补 #3B · 视频提示词编译</span>
+                  <div class="text-xs font-semibold">朋友 POV + 克制微动编译器</div>
+                  <p class="text-xs text-[var(--muted-foreground)]">将 Stage B 静态成片锁为首帧 (`keyframe`)，写进「镜头后的朋友」，砍掉探身大笑，改为递菜单、写字、晃小腿。</p>
+                </div>
+                <div class="text-xs font-medium" style="color: var(--primary)">二次确认增量积分后送入视频模型 →</div>
+              </button>
+
+              <!-- Stage C: Video Model -->
+              <button onclick="selectNode('stage_c_live')" data-node="stage_c_live" class="node-btn text-left p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-1.5 flex flex-col justify-between">
+                <div class="space-y-1">
+                  <span class="text-xs font-mono" style="color: var(--primary)">STAGE C · 走视频生成模型</span>
+                  <div class="text-xs font-semibold">Seedance 2.5 首帧图生视频 (I2V)</div>
+                  <p class="text-xs text-[var(--muted-foreground)]">调用视频大模型跑 `4秒 + 480p + 3:4` 原比例，还原手机直出颗粒感，并把单张视频模型积分控制在最低时长档。</p>
+                </div>
+                <div class="pt-1.5 border-t border-[var(--border)] text-xs" style="color: var(--success)">
+                  视频模型 Seedance 2.5 (+ 可选 Audio 1.5) ✓
+                </div>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Down Connector SVG -->
+        <div class="flex justify-center py-0.5">
+          <svg width="24" height="22" viewBox="0 0 24 22" fill="none" class="text-[var(--muted-foreground)]">
+            <path d="M12 1V19M12 19L6 13M12 19L18 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <!-- Layer 4: Packaging & Export -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Layer 04 · 静态 / 实况双模九宫格预览与封装交付层</span>
+            <span class="px-2 py-0.5 rounded text-xs font-medium" style="color: var(--warning)">增补模块 #4</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button onclick="selectNode('export_preview')" data-node="export_preview" class="node-btn text-left p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-semibold">3×3 朋友圈 / 小红书动静预览沙盒</span>
+                <span class="px-1.5 py-0.5 rounded text-xs font-medium" style="color: var(--warning); border: 1px solid var(--border)">前端增补</span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">支持逐格勾选/取消 `LIVE` 升级开关并实时重算视频积分；已转 Live 的宫格支持悬停/长按播放 4s 动效与环境音。</p>
+            </button>
+
+            <button onclick="selectNode('export_packager')" data-node="export_packager" class="node-btn text-left p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-semibold">静态 JPG / 原生 Live Photo 混合封装器</span>
+                <span class="px-1.5 py-0.5 rounded text-xs font-medium" style="color: var(--warning); border: 1px solid var(--border)">后端/CLI增补</span>
+              </div>
+              <p id="export-packager-desc" class="text-xs text-[var(--muted-foreground)]">未选 Live 直出高清 `.JPG`；已走视频模型的宫格用 Stage B 高清 `.JPG` + 4s `.MOV` 写入 Apple `ContentIdentifier` 打包九宫格 ZIP。</p>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right 4 cols: Interactive Node Inspector -->
+      <aside class="lg:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4 lg:sticky lg:top-6">
+        <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+          <div>
+            <span id="insp-badge" class="text-xs font-medium px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">已有+微扩</span>
+            <h2 id="insp-title" class="text-base font-bold mt-1.5">人物资产 & 正侧背三视图</h2>
+          </div>
+          <span class="text-xs font-mono text-[var(--muted-foreground)]" id="insp-layer">Layer 01</span>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <div>
+            <div class="font-semibold text-[var(--muted-foreground)] mb-1">设计原理（逆向自原视频）</div>
+            <p id="insp-why" class="leading-relaxed text-[var(--foreground)]"></p>
+          </div>
+
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+            <div class="font-semibold text-[var(--muted-foreground)]">输入 / 输出规格 (I/O Contract)</div>
+            <div id="insp-io" class="font-mono text-xs leading-relaxed whitespace-pre-line"></div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+            <div class="font-semibold text-[var(--muted-foreground)]">Mira 代码库映射与改造落点</div>
+            <p id="insp-code" class="leading-relaxed"></p>
+          </div>
+
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1">
+            <div class="font-semibold" style="color: var(--warning)">关键避坑准则</div>
+            <p id="insp-pitfall" class="leading-relaxed text-[var(--muted-foreground)]"></p>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Tab 2: Original Author Reverse-Engineered Pipeline -->
+    <div id="view-reverse" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+          <div>
+            <h2 class="text-base font-bold">原博主（@普渡众神花 EP77）四步异构模型串联流水线还原</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">底层模型组合：Higgsfield Soul 2.0（锁人出生活底图） + Seedream 5.5（精准换装换包） + Seedance 2.5 Flash（4s 480p 实况）</p>
+          </div>
+          <span class="text-xs px-2.5 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono">14 件单品 → 9 张 3:4 Live 实况</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="p-4 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-mono font-bold" style="color: var(--primary)">STEP 01 · 00:19</span>
+              <span class="text-[var(--muted-foreground)]">叙事排期</span>
+            </div>
+            <h3 class="text-sm font-bold">先定主题与一日真实时刻</h3>
+            <ul class="text-xs text-[var(--muted-foreground)] space-y-1.5 list-disc pl-4">
+              <li>定主题：<strong>「高能量女生的一天」</strong>（08:00 晨起到 23:00 睡前共 9 个时刻）。</li>
+              <li><strong>Story-First 法则</strong>：不站着硬凹造型，先想“单品出现时她正在做什么”。</li>
+              <li><strong>单品跨场景复现</strong>：同一只驼色短柄包在 09:30 早咖啡桌角与 14:30 下午茶出现两次，建立真实衣橱可信度。</li>
+            </ul>
+          </div>
+
+          <div class="p-4 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-mono font-bold" style="color: var(--primary)">STEP 02 · 00:33</span>
+              <span class="text-[var(--muted-foreground)]">Higgsfield Soul 2.0</span>
+            </div>
+            <h3 class="text-sm font-bold">Soul ID 锁人 + 稳构图挑底图</h3>
+            <ul class="text-xs text-[var(--muted-foreground)] space-y-1.5 list-disc pl-4">
+              <li>输入白T牛仔裤<strong>正/侧/背 2K 三视图</strong>，锁定 `Soul ID = test-01`（锁脸权重 1.0 + 韩女街拍风格权重 0.8）。</li>
+              <li><strong>踩坑修正 1（网球）</strong>：8 张挥拍抓拍手腕球拍全别扭 → 改拍<strong>打完球坐地休息</strong>。</li>
+              <li><strong>踩坑修正 2（普拉提）</strong>：器械拉伸紧绷易穿帮 → 改拍<strong>坐瑜伽球对镜打卡</strong>。</li>
+              <li>每场景跑完从 <strong>12 张候选接触表</strong>人工挑最松弛神态。</li>
+            </ul>
+          </div>
+
+          <div class="p-4 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-mono font-bold" style="color: var(--primary)">STEP 03 · 00:58</span>
+              <span class="text-[var(--muted-foreground)]">Seedream 5.5</span>
+            </div>
+            <h3 class="text-sm font-bold">原机位像素级换装与换包</h3>
+            <ul class="text-xs text-[var(--muted-foreground)] space-y-1.5 list-disc pl-4">
+              <li>底图固定后，将目标服装/手袋白底图喂给 <strong>Seedream 5.5</strong>。</li>
+              <li><strong>夜间校稿案例</strong>：换上本白大领针织衫叠穿炭灰高领，五官、台灯暖光、握笔手势与书桌纹丝不动。</li>
+              <li><strong>早咖啡换包案例</strong>：精准还原驼色包<strong>短提手弧度、侧面折褶、立体包身中缝</strong>三处结构。</li>
+            </ul>
+          </div>
+
+          <div class="p-4 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-mono font-bold" style="color: var(--primary)">STEP 04 · 01:04</span>
+              <span class="text-[var(--muted-foreground)]">Seedance 2.5 Flash</span>
+            </div>
+            <h3 class="text-sm font-bold">4秒 480p 朋友视角微动实况</h3>
+            <ul class="text-xs text-[var(--muted-foreground)] space-y-1.5 list-disc pl-4">
+              <li>首帧输入 <strong>Seedance 2.5 Flash</strong>，选 <strong>4 秒 + 480p + 3:4 原比例</strong>（拒绝 1080p 过度锐化 AI 塑料感，低清更像手机直出且试错极便宜）。</li>
+              <li>提示词写进<strong>「镜头后的朋友」</strong>。</li>
+              <li><strong>踩坑修正 3（晚宴）</strong>：凑近镜头看照片笑得太用力失真 → 改为<strong>递菜单、笔尖划纸、托腮晃小腿</strong>等无意微动。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 3: 08:00 - 23:00 9-Grid Interactive Matrix -->
+    <div id="view-grid" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+          <div>
+            <h2 class="text-base font-bold">「高能量女生的一天」08:00–23:00 九宫格时刻 × 14 件单品 × 微动指令全表</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">注意观察宫格 #02 与 #05 的驼色手袋跨场景复用，以及 #03 / #06 / #07 的三次踩坑动作收敛</p>
+          </div>
+          <span class="text-xs px-2.5 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)]">3×3 时间线叙事闭环</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" id="nine-grid-cards"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const NODE_DATA = {
+      asset_person: {
+        badge: '已有 + 微扩',
+        layer: 'Layer 01 · 资产层',
+        title: '人物资产 & 2K 正侧背三视图',
+        why: '原视频开头即展示 AI 模特“小满”的正/侧/背全身三视图（白T+直筒牛仔裤+纯白底），用来在 9 种截然不同的生活机位（俯拍、车内自拍、对镜全身、趴床特写）中维持 100% 同一人骨相与深栗长直发特征。',
+        io: '输入: 用户自拍照 (1~3张) 或人物设定词\n输出: person_id + 2K 正/侧/背全身三视图资产集 (person:...)',
+        code: '复用 Mira 现有 portrait_service.py 与 auto-virtual-person 自动虚拟人物入库流程；增补一个「一键生成标准白底正侧背三视图」预置节点模板并自动归集到同一人物资产包。',
+        pitfall: '三视图必须穿最基础款白T牛仔裤，避免复杂衣领或裙摆干扰后续不同季节/场景底图的身体轮廓。'
+      },
+      asset_wardrobe: {
+        badge: 'Mira 已有',
+        layer: 'Layer 01 · 资产层',
+        title: '单品衣橱库（服装 / 包袋 / 配饰）',
+        why: '博主实测仅放入真正要换装植入的 14 件单品（运动5件、午茶晚宴5件、居家睡前4件），每件均为干净平铺或白底商品图，供第三步 Seedream 5.5 做精确结构对齐。',
+        io: '输入: 1~15 张单品白底图/平铺图\n元数据: category(上装/下装/连衣裙/包袋/鞋履/配饰), key_structure(如:短提手/侧褶/大翻领)',
+        code: '直接复用 Mira Canvas 素材上传 (material_service.py / product_asset_policy.py) 与 metadata.references 多图引用机制。',
+        pitfall: '包袋与配饰需标注 2~3 个核心结构特征词（例如“短提手弧度、包身侧褶、立体中缝”），防止模型只还原大概颜色却做成近似款。'
+      },
+      asset_theme: {
+        badge: '增补预设',
+        layer: 'Layer 01 · 资产层',
+        title: '展示面主题 & 生活光感 Moodboard',
+        why: '原视频使用「高能量女生的一天」作为叙事主线，并挂载 Moodboard「韩女街拍-新（权重 0.8）」来冲淡 AI 影棚假光，赋予日常窗边光、车内日光与床头暖灯的真实生活呼吸感。',
+        io: '输入: 主题名称 + 风格预设 ID\n输出: 全局光线/构图风格修饰词 & 参考风格板',
+        code: '在 template_service.py 中新增「韩女街拍生活感」「松弛老钱日常」「主理人工作日常」等展示面风格包。',
+        pitfall: '风格权重不宜拉满（原博主设为 0.8，锁脸设为 1.0），否则风格滤镜会侵蚀人物本人的五官辨识度。'
+      },
+      agent_schedule: {
+        badge: '增补模块 #1',
+        layer: 'Layer 02 · Agent 编排层',
+        title: 'DailyCandidPlanner · 九宫格时间轴与单品复用编排',
+        why: '为什么传统 AI 穿搭图一眼假？因为全是站桩摆拍且每张图毫无关联。原博主按 08:00 护肤→09:30 早咖啡→11:00 网球→13:00 赴约→14:30 下午茶→16:30 普拉提→19:30 晚宴→21:30 校稿→23:00 睡前排开，并让同一只驼色包在早咖啡和下午茶重复出现两次。',
+        io: '输入: theme + wardrobe_items[]\n输出: 9-shot schedule JSON (time_label, activity, scene_light, bound_item_ids[], camera_pov)',
+        code: '基于 Mira 现有 agent_planner.py (Doubao Seed 2.1) 新增九宫格排期工具，输出直接对接 storyboard-plan 生成画布布局（正好满足现有单批 <=10 镜限制）。',
+        pitfall: '遵循 Story-First Placement：提示词主语必须是“她正在喝冰美式/低头改稿”，单品只是自然搁在桌角或穿在身上。'
+      },
+      agent_pose_guard: {
+        badge: '增补模块 #1',
+        layer: 'Layer 02 · Agent 编排层',
+        title: 'PoseStabilityGuard · 剧烈运动自动降级护栏',
+        why: '原视频实测踩坑：网球挥拍跑了 8 张候选，依然出现“球还在手里拍头已到腰后”“手腕发力反物理”；普拉提器械拉伸也显得紧绷穿帮。改为“打完球坐地休息”和“坐瑜伽球对镜自拍”后一次稳过。',
+        io: '输入: 原始活动描述 (如: 打网球 / 练普拉提 / 跑步)\n输出: 降级后的稳态松弛姿态 Prompt',
+        code: '内置在 DailyCandidPlanner 的系统规则表中：遇到剧烈发力/高速抓拍运动词，强制重写为「运动间歇坐地放松」或「对镜打卡自拍」。',
+        pitfall: '底图构图越稳、肢体越松弛，后面 Seedream 5.5 换装和 Seedance 2.5 转实况的成功率直接翻倍。'
+      },
+      stage_a_base: {
+        badge: '双轨方案',
+        layer: 'Layer 03 · 生产状态机',
+        title: 'Stage A · 锁脸跑 3:4 生活感底图接触表',
+        why: '核心秘诀是“生底图”与“穿对衣服”彻底拆开！这一步只追求人物长相一致、构图视角像朋友抓拍、神态松弛自然，每镜批量跑 4~12 张候选。',
+        io: '输入: 人物三视图 + 场景/机位 Prompt (画幅 3:4)\n输出: 每镜 4~12 张候选底图 (Contact Sheet)',
+        code: '【路线1·即刻可用】用 Mira 现有 Seedream 5.5 多图锁人或 RunningHub (runninghub_client.py)；【路线2·满血复刻】在 image_provider_client.py 新增 Higgsfield Soul 2.0 (Soul ID) 渠道；同时放开 storyboard/production 的 3:4 画幅与多候选图抽卡。',
+        pitfall: '此阶段底图里的衣服只需款式大类接近（如穿白背心、浅色针织衫），无需纠结单品细节，细节留给 Stage B。'
+      },
+      gate_pick_base: {
+        badge: '人工门控 Gate 1',
+        layer: 'Layer 03 · 生产状态机',
+        title: 'Gate 1 · 接触表 N 选 1 挑自然神态',
+        why: '原视频 00:55 展示了下午茶场景的 12 张真实候选接触表，全部跑完底图后人工挑出眼神、手部和坐姿最松弛的 1 张再往下走，避免给废图浪费换装和视频积分。',
+        io: '输入: N 张候选底图\n输出: selected_base_image_url (锁定进入 Stage B)',
+        code: '扩展 Mira 现有 EXECUTION_GUIDE.md 中的 production-select（当前已支持 waiting_for_selection 状态锁与选图后再预检报价）。',
+        pitfall: '重点剔除手指穿模、眼神呆滞直视或透视比例异常的底图。'
+      },
+      stage_b_swap: {
+        badge: '图片模型闭环',
+        layer: 'Layer 03 · 图片模型段',
+        title: 'Stage B · Seedream 5.5 原机位零漂移换装换包',
+        why: '原视频 00:59–01:03 核心高光：用 Seedream 5.5 把选定底图上的衣服和包精准换成目标单品——人物五官、光线、握笔与咖啡杯像素级纹丝不动。跑完这一步，9 张高清静态九宫格就已经完整闭环，不强制用户继续花视频积分！',
+        io: '输入: Stage A 选定底图 + 该时刻绑定的 1~3 张单品图 + 局部替换指令\n输出: 9 张 3:4 换装换包高清静态成片 (可直接静态交付，或作为 Live 视频模型首帧)',
+        code: '调用 ai_image_service.py (Seedream 5.5，计费类型 type="image")；新增画布「底图 → 换装图」连线与 Before/After 左右滑轨核对组件。',
+        pitfall: '提示词必须明确声明“只替换服装/桌角手袋，严格保持原图人物五官、发型、光线、手部姿态与背景桌面物品完全不变”。'
+      },
+      gate_live_choice: {
+        badge: '增补 #3A · 计费与模型分流',
+        layer: 'Layer 03 · Gate 2 决策门控',
+        title: 'Gate 2 · 最后选择「是否生成 Live 图」（动态积分 & 视频模型切换）',
+        why: '并非每次发图文都需要实况动效，且生成 Live 图本质上必须从「图片模型」切换到「视频大模型」做图生视频（I2V），算力与积分成本显著高于静态图片。把选择权放在 Stage B 静态成片验收之后，既帮用户省积分，又避免给不满意的图白跑视频模型！',
+        io: '输入: 用户选择 generate_live (false | true) + 勾选宫格集合 selected_grid_ids[k] (k ∈ 0..9)\n分支A (k=0, 不生成Live): 0 额外积分 → 跳过 Stage C 视频模型 → 直接打包高清静态 .JPG\n分支B (k>0, 生成Live): 触发 generation_quote(type="video", model="seedance25", duration=4, resolution="480p", aspectRatio="3:4", taskCount=k) → 展示增量积分 → 用户二次确认 (--confirm-spend) → 路由至 ai_video_service.py',
+        code: '完美对接 Mira 现有 generation_quote.py（动静分离实时报价）与 dynamic-points-rules（勾选宫格数 k 变化即自动作废旧 quoteId 重新报价）及 production-run --stage videos 分阶段扣费冻结机制。',
+        pitfall: '严禁在任务创建初期一次性捆绑冻结 9 条视频积分；必须在用户看清 Stage B 换装静态成片并主动开启「生成 Live」开关后，才按实际勾选张数冻结视频模型积分。'
+      },
+      guard_micromotion: {
+        badge: '增补 #3B · 仅 Live 激活',
+        layer: 'Layer 03 · 视频模型段',
+        title: 'MicroMotionCompiler · 镜头后朋友 POV + 克制微动',
+        why: '仅在用户开启「生成 Live 图」后激活。原视频 01:17–01:32 关键踩坑：晚宴图原本写“刚拍完照凑近镜头看朋友手机照片”，结果探身太猛、笑容用力过猛导致嘴角眼神失真；改成“递一下菜单”“笔尖轻划纸页”“趴床托腮轻晃小腿”后瞬间高级真实。',
+        io: '输入: 已勾选转 Live 的 Stage B 换装静态成片 + 场景描述\n输出: 视频模型首帧 I2V 专用微动 Prompt (含镜头后拍摄者互动关系)',
+        code: '在视频节点新增「Live 实况微动模式」Prompt 编译器：自动注入镜头后朋友视角，拦截大幅位移词并替换为呼吸级微动作。',
+        pitfall: '越像“按快门前后无意录到的 2 秒小动作”，越符合 iPhone Live 图的真实心理预期。'
+      },
+      stage_c_live: {
+        badge: '走视频模型 · 更多积分',
+        layer: 'Layer 03 · 视频模型段',
+        title: 'Stage C · 视频模型 Seedance 2.5 (4秒 · 480p · 3:4 首帧图生视频)',
+        why: '生成 Live 图必须走视频生成模型！由于视频模型按输出分辨率×帧数 token 计费（比静态图消耗更多积分），锁定「4 秒 + 480p + 3:4」一箭双雕：① 避开 1080p 过度锐化的 AI 塑料感，自带手机镜头颗粒度；② 将视频模型的单条积分压到 Seedance 2.5 最低时长/分辨率档位！',
+        io: '输入: Stage B 换装静态图作为首帧 (keyframe) + 微动 Prompt\n调用引擎: ai_video_service.py → model=seedance25 (doubao-seedance-2-5 / qh-seedance25)\n固定规格: duration=4s, resolution=480p, ratio=3:4, speed=1x\n计费规则: 按视频模型 token 计费（高于图片模型积分）；若勾选 Seed Audio 1.5 环境音则额外叠加音频积分',
+        code: '直接复用 Mira 现有 ai_video_service.py (seedance25Model 首帧 I2V 模式)、credits-billing.md 视频 token 结算账本与 Seed Audio 1.5，无需新增底层视频供应商！',
+        pitfall: '保持 1x 原速无慢放、固定或极轻微呼吸感手持机位，严禁加电影感大推拉运镜。'
+      },
+      export_preview: {
+        badge: '增补模块 #4',
+        layer: 'Layer 04 · 交付封装层',
+        title: '3×3 朋友圈 / 小红书动静一体预览沙盒（支持单格勾 Live）',
+        why: '用户既可以在这里做整组九宫格色彩与景别统调，也可以直接在 3×3 宫格上逐张点亮/关闭 `LIVE` 角标：点亮几张就只跑几张视频模型、只付几张视频增量积分，灵活支持「纯静态 / 动静混排 / 全量实况」。',
+        io: '输入: 01~09 号静态成片 + (可选 k 段) 4s 实况视频\n输出: 交互式 3×3 网格预览（点击/长按已转 Live 的宫格播放实况与环境音，顶部实时显示增量积分）',
+        code: '在 Mira Canvas 前端 (src/pages/canvas/components/) 新增 NineGridLivePreviewModal.vue，内嵌 generation_quote 实时试算条。',
+        pitfall: '九宫格排版需注意景别呼吸感：全身/半身/桌面俯拍/车内近景错落排布，避免 9 张全是同一景别大头照。'
+      },
+      export_packager: {
+        badge: '增补模块 #4',
+        layer: 'Layer 04 · 交付封装层',
+        title: '静态 .JPG / 真 iOS Live Photo (.JPG + .MOV) 双模封装导出器',
+        why: '根据用户在 Gate 2 的最终选择自动分流打包：不生成 Live 时秒出 9 张高清 JPG；生成 Live 时不能只给普通 MP4（发朋友圈/小红书会被当成短视频而非带 LIVE 角标的实况照片），必须封装成带配对元数据的 `.JPG + .MOV` 实况资产对。',
+        io: '分支A (未选 Live 的宫格): 直接输出 Stage B Seedream 5.5 2K 高清 .JPG\n分支B (已走视频模型的宫格): 高清首帧 .JPG + 视频模型 4s 480p 转码 .MOV (注入相同 Apple ContentIdentifier UUID)',
+        code: '基于 Mira 现有 Live Photo 解析工具链反向增补 live_photo_exporter.py，支持纯静态套图、动静混排九宫格、全量实况九宫格一键打包 ZIP。',
+        pitfall: '关键质感秘诀：即使 Live 视频流采用 480p，配对的静态封面 .JPG 仍直接采用 Stage B 的 2K 高清换装原图，保证不长按时静态清晰度满分！'
+      }
+    };
+
+    const NINE_GRID = [
+      { id: '01', time: '08:00', name: '镜前护肤', items: '纯白浴袍（开场生活氛围底图）', pose: '浴室对镜半身，头上包干发巾，交代晨起起点', motion: '指尖轻点脸颊护肤，自然眨眼' },
+      { id: '02', time: '09:30', name: '早咖啡', items: '浅粉衬衫 + ★驼色短柄手袋（第1次出现）', pose: '朋友坐对面微俯拍，托腮喝冰美式，包随手搁圆木桌角', motion: '吸管轻晃冰块 + 咖啡馆环境原声' },
+      { id: '03', time: '11:00', name: '球场休息', items: '白色网球裙 + 蓝白网球鞋 + 深绿网球拍', pose: '【避坑】放弃别扭挥拍抓拍，改拍打完球坐球场地面休息', motion: '坐地微调呼吸，微风轻吹马尾发丝' },
+      { id: '04', time: '13:00', name: '出发赴约', items: '奶油粗花呢套装 + 黑色椭圆墨镜', pose: '车内自然日光近景，墨镜推到头顶', motion: '抬手轻挽耳边碎发，车窗光影微移' },
+      { id: '05', time: '14:30', name: '下午茶', items: '奶油粗花呢套装 + ★驼色短柄手袋（第2次跨场景复用）', pose: '室内暖光英式茶桌，从 12 张接触表挑出最松弛神态', motion: '端茶杯轻抿，朝镜头后朋友微点头' },
+      { id: '06', time: '16:30', name: '普拉提', items: '白色普拉提背心 + 黑色高腰裤', pose: '【避坑】避开器械高难拉伸穿帮，改坐瑜伽球对镜自拍打卡', motion: '对镜轻按快门，脚尖轻点地面稳住平衡' },
+      { id: '07', time: '19:30', name: '露台晚宴', items: '黑色垂领礼裙 + 银色垂坠耳坠', pose: '外滩夜景露台餐桌，手拿纸质菜单', motion: '【避坑】砍掉探身用力大笑，改为轻翻并递出菜单' },
+      { id: '08', time: '21:30', name: '夜间校稿', items: '本白大领针织衫 + 炭灰高领内搭 + 深色暗格长裤', pose: '书桌暖台灯侧面俯拍，Seedream 5.5 叠穿换装零漂移', motion: '极克制微动：只让笔尖轻划纸面、纸角微掀' },
+      { id: '09', time: '23:00', name: '睡前时刻', items: '海军蓝滚边睡衣', pose: '床头暖黄台灯亮着，趴在床上单手托腮看镜头收尾', motion: '托着下巴轻轻眨眼，身后小腿悠闲轻晃' }
+    ];
+
+    function selectNode(key) {
+      const d = NODE_DATA[key];
+      if (!d) return;
+      document.querySelectorAll('[data-node]').forEach(el => {
+        el.classList.toggle('node-active', el.getAttribute('data-node') === key);
+      });
+      document.getElementById('insp-badge').textContent = d.badge;
+      document.getElementById('insp-layer').textContent = d.layer;
+      document.getElementById('insp-title').textContent = d.title;
+      document.getElementById('insp-why').textContent = d.why;
+      document.getElementById('insp-io').textContent = d.io;
+      document.getElementById('insp-code').textContent = d.code;
+      document.getElementById('insp-pitfall').textContent = d.pitfall;
+    }
+
+    function switchTab(tab) {
+      const tabs = ['mira', 'reverse', 'grid'];
+      tabs.forEach(t => {
+        const view = document.getElementById('view-' + t);
+        const btn = document.getElementById('tab-' + t);
+        const active = t === tab;
+        view.classList.toggle('hidden', !active);
+        if (active) {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors bg-[var(--primary)] text-[var(--primary-foreground)]';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+        }
+      });
+      document.getElementById('legend-bar').classList.toggle('hidden', tab !== 'mira');
+    }
+
+    function renderNineGrid() {
+      const wrap = document.getElementById('nine-grid-cards');
+      wrap.innerHTML = NINE_GRID.map(item => `
+        <div class="p-3.5 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-mono font-bold px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">LIVE · ${item.id}/09</span>
+            <span class="font-mono text-[var(--muted-foreground)]">${item.time} ${item.name}</span>
+          </div>
+          <div class="text-xs font-semibold">${item.items}</div>
+          <p class="text-xs text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">底图构图：</strong>${item.pose}</p>
+          <p class="text-xs text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">4s 实况微动：</strong>${item.motion}</p>
+        </div>
+      `).join('');
+    }
+
+    let currentLiveSimMode = 'full';
+
+    function setLiveSimMode(mode) {
+      currentLiveSimMode = mode;
+      updateLiveSimulatorUI();
+      selectNode(mode === 'static' ? 'gate_live_choice' : 'stage_c_live');
+    }
+
+    function updateLiveSimulatorUI() {
+      const modes = ['static', 'hybrid', 'full'];
+      modes.forEach(m => {
+        const btn = document.getElementById('sim-btn-' + m);
+        if (!btn) return;
+        const active = m === currentLiveSimMode;
+        btn.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+        btn.style.boxShadow = active ? '0 0 0 1px var(--primary)' : 'none';
+      });
+
+      const audioChk = document.getElementById('sim-audio-chk');
+      const pill = document.getElementById('sim-route-pill');
+      const desc = document.getElementById('sim-quote-desc');
+      const vPanel = document.getElementById('video-branch-panel');
+      const vBadge = document.getElementById('video-branch-badge');
+      const packDesc = document.getElementById('export-packager-desc');
+
+      if (currentLiveSimMode === 'static') {
+        if (audioChk) {
+          audioChk.checked = false;
+          audioChk.disabled = true;
+        }
+        pill.textContent = '当前路由：仅图片模型（不调视频模型 · 省积分）';
+        pill.style.color = 'var(--success)';
+        desc.innerHTML = '<strong>积分结算：</strong>仅消耗 Stage A + Stage B <strong>基础图片积分</strong>（<code>type="image"</code>）｜<strong>追加视频积分：0</strong>（Stage C 视频模型已跳过）';
+        vPanel.style.opacity = '0.42';
+        vBadge.textContent = '第二段 · 视频模型链路（未勾选 Live · 已跳过）';
+        vBadge.style.background = 'var(--muted-foreground)';
+        packDesc.textContent = '当前为【纯静态交付】：跳过视频模型与 MOV 转码，直接打包输出 9 张 Seedream 5.5 2K 高清 .JPG 九宫格套图。';
+      } else {
+        if (audioChk) audioChk.disabled = false;
+        const k = currentLiveSimMode === 'hybrid' ? 4 : 9;
+        const withAudio = audioChk && audioChk.checked;
+        const audioTag = withAudio ? ' + ' + k + ' 条 Seed Audio 1.5 音频积分' : '';
+        pill.textContent = '当前路由：图片模型 ➔ 切 Seedance 2.5 视频模型（' + k + ' 张转 Live）';
+        pill.style.color = currentLiveSimMode === 'hybrid' ? 'var(--warning)' : 'var(--primary)';
+        desc.innerHTML = '<strong>积分结算：</strong>基础图片积分 + <strong>追加 ' + k + ' × 视频模型积分</strong>（<code>generation_quote(type="video", model="seedance25", 4s, 480p, taskCount=' + k + ')</code>' + audioTag + '）';
+        vPanel.style.opacity = '1';
+        vBadge.textContent = '第二段 · 视频模型链路（已激活 · ' + k + ' 张走 Seedance 2.5）';
+        vBadge.style.background = 'var(--primary)';
+        packDesc.textContent = currentLiveSimMode === 'hybrid'
+          ? '当前为【动静混排交付】：勾选的 4 张走视频模型封装为 .JPG + .MOV 真 Live Photo，其余 5 张保留 2K 高清静态 .JPG，一键打包九宫格 ZIP。'
+          : '当前为【全量实况交付】：全部 9 张经 Seedance 2.5 视频模型生成 4s 微动流，与 Stage B 高清首帧配对封装为 .JPG + .MOV 原生 Live Photo 九宫格 ZIP。';
+      }
+    }
+
+    renderNineGrid();
+    updateLiveSimulatorUI();
+    selectNode('gate_live_choice');
+  </script>
+</body>
+</html>
